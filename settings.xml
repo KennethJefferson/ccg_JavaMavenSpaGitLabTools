@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Maven Settings for GitLab Package Registry
+
+  This file configures Maven to authenticate with GitLab's Package Registry
+  for publishing and retrieving artifacts.
+
+  IMPORTANT: Replace YOUR_PERSONAL_ACCESS_TOKEN with your actual GitLab token.
+
+  Token Creation:
+  1. Go to GitLab > User Settings > Access Tokens
+  2. Create token with 'api' scope
+  3. Replace the placeholder below
+
+  Usage Options:
+  - Personal Access Token: For user-level access
+  - Deploy Token: For project-level access (read-only or read-write)
+  - CI Job Token: For CI/CD pipeline access (use $CI_JOB_TOKEN)
+-->
+<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0
+                              http://maven.apache.org/xsd/settings-1.0.0.xsd">
+
+    <servers>
+        <!-- GitLab Package Registry Server Configuration -->
+        <server>
+            <id>gitlab-maven</id>
+            <!--
+              Authentication Options:
+
+              Option 1: Personal Access Token (for local development)
+              <username>your-gitlab-username</username>
+              <password>YOUR_PERSONAL_ACCESS_TOKEN</password>
+
+              Option 2: Deploy Token (for CI/CD)
+              <username>deploy-token-username</username>
+              <password>deploy-token-password</password>
+
+              Option 3: CI Job Token (recommended for CI/CD pipelines)
+              <username>gitlab-ci-token</username>
+              <password>${env.CI_JOB_TOKEN}</password>
+            -->
+            <configuration>
+                <httpHeaders>
+                    <property>
+                        <name>Private-Token</name>
+                        <!--
+                          Replace with your actual token or use environment variable:
+                          <value>${env.GITLAB_TOKEN}</value>
+                        -->
+                        <value>YOUR_PERSONAL_ACCESS_TOKEN</value>
+                    </property>
+                </httpHeaders>
+            </configuration>
+        </server>
+    </servers>
+
+    <profiles>
+        <profile>
+            <id>gitlab</id>
+            <activation>
+                <activeByDefault>true</activeByDefault>
+            </activation>
+            <repositories>
+                <repository>
+                    <id>gitlab-maven</id>
+                    <!--
+                      Replace PROJECT_ID with your GitLab project ID.
+                      Find it in: Project > Settings > General
+
+                      For organization projects, use:
+                      https://gitlab.example.com/api/v4/projects/PROJECT_ID/packages/maven
+                    -->
+                    <url>https://gitlab.com/api/v4/projects/${env.PROJECT_ID}/packages/maven</url>
+                    <releases>
+                        <enabled>true</enabled>
+                    </releases>
+                    <snapshots>
+                        <enabled>true</enabled>
+                    </snapshots>
+                </repository>
+            </repositories>
+        </profile>
+    </profiles>
+
+    <activeProfiles>
+        <activeProfile>gitlab</activeProfile>
+    </activeProfiles>
+
+    <!--
+      Mirror Configuration (Optional)
+      Use if you want to route all Maven Central requests through GitLab
+    -->
+    <!--
+    <mirrors>
+        <mirror>
+            <id>gitlab-maven-mirror</id>
+            <mirrorOf>central</mirrorOf>
+            <url>https://gitlab.com/api/v4/projects/${env.PROJECT_ID}/packages/maven</url>
+        </mirror>
+    </mirrors>
+    -->
+
+</settings>

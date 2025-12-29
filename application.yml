@@ -1,0 +1,221 @@
+# =============================================================================
+# Kubernetes Manifest File for Java Maven SPA Application
+# =============================================================================
+# This file contains both Deployment and Service configurations
+# for deploying the application to AWS EKS via GitLab Kubernetes Agent
+# =============================================================================
+
+---
+# =============================================================================
+# Deployment Configuration
+# =============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: java-spa-deployment
+  labels:
+    app: java-spa
+    version: "1.0.0"
+    environment: production
+spec:
+  # Number of pod replicas
+  replicas: 3
+
+  # Pod selection criteria
+  selector:
+    matchLabels:
+      app: java-spa
+
+  # Rolling update strategy
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+
+  # Pod template
+  template:
+    metadata:
+      labels:
+        app: java-spa
+        version: "1.0.0"
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+    spec:
+      containers:
+        - name: java-spa-container
+          # Image from GitLab Container Registry
+          # This will be replaced by CI/CD pipeline
+          image: registry.gitlab.com/YOUR_USERNAME/java-project:latest
+
+          # Image pull policy
+          imagePullPolicy: Always
+
+          # Container port (Tomcat default)
+          ports:
+            - containerPort: 8080
+              protocol: TCP
+              name: http
+
+          # Resource limits and requests
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "250m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+
+          # Environment variables
+          env:
+            - name: JAVA_OPTS
+              value: "-Xms256m -Xmx512m"
+            - name: CATALINA_OPTS
+              value: "-Djava.security.egd=file:/dev/./urandom"
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+
+          # Liveness probe - checks if container is alive
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 8080
+            initialDelaySeconds: 60
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+
+          # Readiness probe - checks if container is ready to serve traffic
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+
+          # Startup probe - for slow starting containers
+          startupProbe:
+            httpGet:
+              path: /
+              port: 8080
+            failureThreshold: 30
+            periodSeconds: 10
+
+      # Image pull secrets for GitLab Container Registry
+      # Create this secret first: kubectl create secret docker-registry gitlab-registry-secret ...
+      imagePullSecrets:
+        - name: gitlab-registry-secret
+
+      # Restart policy
+      restartPolicy: Always
+
+      # Termination grace period
+      terminationGracePeriodSeconds: 30
+
+---
+# =============================================================================
+# Service Configuration (LoadBalancer)
+# =============================================================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: java-spa-service
+  labels:
+    app: java-spa
+  annotations:
+    # AWS-specific annotations for Classic Load Balancer
+    service.beta.kubernetes.io/aws-load-balancer-type: "classic"
+    service.beta.kubernetes.io/aws-load-balancer-backend-protocol: "http"
+    service.beta.kubernetes.io/aws-load-balancer-cross-zone-load-balancing-enabled: "true"
+spec:
+  # Service type - creates AWS ELB
+  type: LoadBalancer
+
+  # Port configuration
+  ports:
+    - name: http
+      port: 80              # External port (LoadBalancer)
+      targetPort: 8080      # Container port (Tomcat)
+      protocol: TCP
+      # nodePort: 30080     # Optional: specify node port
+
+  # Pod selector
+  selector:
+    app: java-spa
+
+  # Session affinity (optional)
+  sessionAffinity: None
+
+---
+# =============================================================================
+# Horizontal Pod Autoscaler (Optional)
+# =============================================================================
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: java-spa-hpa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: java-spa-deployment
+
+  # Scaling boundaries
+  minReplicas: 2
+  maxReplicas: 10
+
+  # Scaling metrics
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: 80
+
+---
+# =============================================================================
+# ConfigMap for Application Configuration (Optional)
+# =============================================================================
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: java-spa-config
+data:
+  # Application settings
+  app.environment: "production"
+  app.log.level: "INFO"
+  tomcat.max.threads: "200"
+  tomcat.min.spare.threads: "25"
+
+---
+# =============================================================================
+# Secret for Sensitive Data (Optional)
+# =============================================================================
+# Note: In production, use external secret management (AWS Secrets Manager, Vault)
+# This is a placeholder - do not store actual secrets in version control
+apiVersion: v1
+kind: Secret
+metadata:
+  name: java-spa-secrets
+type: Opaque
+data:
+  # Base64 encoded values (example placeholders)
+  # echo -n 'value' | base64
+  db.password: cGxhY2Vob2xkZXI=    # placeholder
+  api.key: cGxhY2Vob2xkZXI=        # placeholder

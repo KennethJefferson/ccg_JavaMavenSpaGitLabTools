@@ -1,0 +1,94 @@
+# =============================================================================
+# GitLab Kubernetes Agent Configuration
+# =============================================================================
+# This file configures the GitLab Kubernetes Agent for secure
+# cluster connectivity and CI/CD deployment.
+#
+# Agent Name: agent-java
+# Purpose: Deploy Java Maven SPA to AWS EKS cluster
+# =============================================================================
+
+# CI/CD Access Configuration
+# Authorizes this GitLab project to use the Kubernetes cluster
+ci_access:
+  # Projects authorized to use this agent for CI/CD
+  projects:
+    # Replace with your actual GitLab username and project path
+    # Format: group/project or username/project
+    - id: YOUR_USERNAME/java-project
+      # Optional: Restrict to specific environments
+      # environments:
+      #   - production
+      #   - staging
+
+  # Groups authorized to use this agent (optional)
+  # groups:
+  #   - id: your-group
+  #     environments:
+  #       - production
+
+# User Access Configuration (optional)
+# Allows users to access the cluster via `kubectl` with GitLab authentication
+# user_access:
+#   access_as:
+#     agent: {}
+#   projects:
+#     - id: YOUR_USERNAME/java-project
+
+# Observability Configuration (optional)
+# observability:
+#   logging:
+#     level: info
+#   metrics:
+#     enabled: true
+
+# =============================================================================
+# SETUP INSTRUCTIONS
+# =============================================================================
+#
+# 1. REGISTER THE AGENT IN GITLAB:
+#    - Go to your GitLab project
+#    - Navigate to: Operate > Kubernetes clusters
+#    - Click "Connect a cluster"
+#    - Enter agent name: agent-java
+#    - Click "Register"
+#
+# 2. INSTALL THE AGENT ON YOUR EKS CLUSTER:
+#    - Copy the Helm command provided by GitLab
+#    - Ensure kubectl is configured to access your EKS cluster:
+#      aws eks update-kubeconfig --name java-project --region us-east-1
+#    - Run the Helm installation command
+#
+# 3. VERIFY AGENT CONNECTION:
+#    - Check agent pods: kubectl get pods -n gitlab-agent
+#    - Verify in GitLab: The agent should show as "Connected"
+#
+# 4. UPDATE PROJECT PATH:
+#    - Replace YOUR_USERNAME/java-project with your actual GitLab path
+#    - Commit and push this file
+#
+# 5. USE IN CI/CD PIPELINE:
+#    - Set KUBE_CONTEXT variable in GitLab CI/CD settings
+#    - Format: path/to/project:agent-name
+#    - Example: username/java-project:agent-java
+#
+# =============================================================================
+# TROUBLESHOOTING
+# =============================================================================
+#
+# Agent not connecting:
+# - Check agent logs: kubectl logs -n gitlab-agent -l app=gitlab-agent
+# - Verify network connectivity from cluster to GitLab
+# - Ensure the agent token is correct
+#
+# CI/CD job can't access cluster:
+# - Verify the project path in ci_access.projects matches your project
+# - Check that KUBE_CONTEXT variable is set correctly
+# - Ensure the agent is in "Connected" state
+#
+# Permission denied errors:
+# - The agent uses its own service account
+# - Check RBAC permissions in the cluster
+# - Consider creating ClusterRoleBinding for the agent service account
+#
+# =============================================================================
